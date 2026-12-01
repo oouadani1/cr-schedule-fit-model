@@ -13,7 +13,9 @@ h1{font-size:22px;margin:0}
 .sub{color:var(--muted);margin:2px 0 18px}
 .sub p{margin:0}
 .src{border-left:3px solid var(--line);padding-left:12px;color:var(--muted);font-size:13px;margin:18px 0 0}
-.note button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin-left:6px;cursor:pointer}
+.more{display:flex;justify-content:center;margin:14px 0 0}
+.more button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 0;width:120px;cursor:pointer}
+.more button:hover{border-color:var(--purple);color:var(--purple)}
 .rule{border:0;border-top:1px solid var(--line);margin:10px 0}
 .hd{position:relative}
 .ttl{display:flex;align-items:center;gap:8px}
@@ -47,7 +49,7 @@ tr.detail td{background:var(--panel);padding:8px 16px 10px}
 .res{display:inline-block;font-weight:600;font-size:12px;border-radius:4px;padding:0 7px;margin-left:8px}
 .res.r2{background:#e3f4e7;color:#1b6b34}.res.r1{background:#e2edfb;color:#1a56a8}.res.r0{background:#fce6e4;color:#b3261e}
 .ap{font-style:normal;display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;padding:1px 6px;min-width:30px;text-align:center}
-.ap.am{background:#fdf1a8;color:#5c4a00}.ap.pm{background:#1b2f55;color:#fff}
+.ap.am{background:#fdf1a8;color:#5c4a00}.ap.pm{background:#1b2f55;color:#fff}.ap.both{background:#e6e8ec;color:#333}
 .ln{display:flex;align-items:center;gap:8px;margin-top:3px;white-space:nowrap}
 .ln b{font-size:18px;font-weight:600}
 .wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
@@ -84,7 +86,7 @@ tr:last-child td{border-bottom:0}
   <label>Include Zone 1A tier<select id="Include_1A"><option>No</option><option>Yes</option></select></label>
   <label>Pass take-up rate (%)<input id="TakeUp" type="number" min="0" max="100" step="1" value="5"></label>
   <label class="wide">Total Addressable Market (TAM) Type<select id="TAM_Type"><option>Total</option><option selected>Within 30 minutes</option></select></label>
-  <label>Shuttles<select id="Shuttles"><option selected>On</option><option>Off</option></select></label>
+  <label>Shuttles<select id="Shuttles"><option>On</option><option selected>Off</option></select></label>
   <label id="RidesLabel" hidden>Transfer tolerance (last mile)<select id="Rides"></select></label>
 </div>
 <div class="err" id="err">Each Minimum must not be larger than its Maximum.</div>
@@ -98,8 +100,7 @@ tr:last-child td{border-bottom:0}
 </tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
-<p class="note" id="more"></p>
-<p class="note">AM = minutes before ShiftStart on arrival at the hospital. PM = minutes between reaching the platform and the train leaving. 1.00 is the pair with the biggest gap in this model, not necessarily an absolute standard. Revenue is a ceiling at the take-up rate shown, not a forecast. Zone 1A employees pay a flat $90 a month and are left out of revenue unless Include Zone 1A tier is Yes.</p>
+<div class="more" id="more"></div>
 <p class="src" id="srcline">Model v9 &middot; CR schedules: MBTA GTFS Fall 2026 version D (valid Nov 6, 2026 to Dec 12, 2026), service date Tue Nov 17, 2026<br>Last mile: r5r (Rapid Realistic Routing on Real-world and Reimagined networks) on MBTA GTFS and OpenStreetMap (Massachusetts extract from Geofabrik); hospital addresses geocoded with the US Census Geocoder; hospital shuttles built as GTFS from published schedules and available only to the employees of the hospitals that run them (switch with the Shuttles setting)</p>
 </main>
 <script>
@@ -114,7 +115,7 @@ const usd = n => '$' + fmt(n);
 const ZONE_1A_PASS = 90;
 const LM = {};
 (typeof LASTMILE === 'undefined' ? [] : LASTMILE).forEach(r => { LM[r.station + '|' + r.hospital] = r; });
-let shuttlesOn = true, showAll = false;
+let shuttlesOn = false, showAll = false;
 const LIST_CAP = 20;
 let ridesSel = null;
 // Minutes for one pair and direction. With the transfer tolerance data, the value for the chosen tolerance and shuttle setting (-1 = no route, shown as unreachable)
@@ -142,19 +143,22 @@ const WALK = (typeof SETTINGS !== 'undefined' && SETTINGS.walkMph) ? SETTINGS : 
 const DEFS = [
   ['TAM', `Total Addressable Market (TAM) is the total number of hospital employees who live in a zip code with a Commuter Rail stop on a line serving their hospital's key station. This amounts to 52,134 staff across all 10 Boston hospitals in our analysis.`],
   ['TAM within 30 minutes', `Filters hospital staff by whose train ride to the key station is 30 minutes or less, for a remaining total of 38,277. This does not represent current ridership, nor does it represent a door-to-door total commute time. All TAM data was sourced directly from each of the hospitals in this analysis.`],
-  ['CR line, key station, hospital and pair', `The seven Commuter Rail stations our 10 analysis hospitals are primarily reached from. A pair is one Commuter Rail line at one key station for one hospital, so a line that reaches several hospitals from the same station appears once for each hospital, with that hospital's employees counted in its TAM. Tufts Medical Center employees on the four lines that stop at both Back Bay and South Station are split evenly between the two stations. The relationship between a key station and hospital was determined by our team’s discretion (e.g., a hospital staff arriving to North Station could theoretically transfer to Green Line to the LMA area and then walk, but for the purposes of simplicity, such a long and complex journey was excluded, *open item).`],
+  ['CR line, key station, hospital and pair', `The seven Commuter Rail stations our 10 analysis hospitals are primarily reached from. A pair is one Commuter Rail line at one key station for one hospital, so a line that reaches several hospitals from the same station appears once for each hospital, with that hospital's employees counted in its TAM. Tufts Medical Center employees on the four lines that stop at both Back Bay and South Station are split evenly between the two stations.`],
   ['ShiftStart', `The start and end time of a hospital shift. We heard the most commonly underserved shift is the 7 AM-7 PM block. This is the primary variable and determines the model’s outcomes, and can be adjusted to explore different scenarios and outcomes.`],
   ['AM Minimum and Maximum', `AM minimum is minutes before a ShiftStart that a hospital staff prefers to reach their hospital. AM maximum is how early in minutes a hospital staff would tolerate reaching the hospital. The model assumes reasonable defaults of AM Min = 15 min (meaning arriving at least 15 minutes before shift start) and AM Max = 45 min (meaning arriving no more than 45 minutes before shift start); defaults based on the nurse survey. These variables are essentially buffers to account for different travel behaviors and preferences.`],
   ['PM Minimum and Maximum', `PM minimum is the shortest wait time at the key station that feels comfortable. PM maximum is the longest wait tolerable. The model assumes reasonable defaults of PM Min = 15 min (meaning their train leaves at least 15 minutes after a hospital staff arrives to the station) and PM Max = 45 min (meaning a hospital staff is not waiting more than 45 minutes at the station); defaults based on the nurse survey.`],
   ['WrapUp', `Minutes after ShiftEnd before a worker can leave the unit and start toward their station (many hospital staff must fill out a hand-off/wrap-up report, which we heard can take up to 30 min after the end of their shift).`],
-  ['Last mile', `The trip between a key station and the hospital, in door-to-door minutes, for each station and hospital pair. It comes from r5r on MBTA GTFS and OpenStreetMap, using the median over a one hour window (06:00 to 07:00 going to work, 19:30 to 20:30 going home).${WALK ? ` Walking is modeled at ${WALK.walkMph} miles per hour (${WALK.walkKmh} km/h), with at most ${WALK.maxWalkMin} minutes of walking in one trip.` : ''} The hospital shuttles (Longwood Medical Area, Mass General Brigham and Boston Medical Center) were built as GTFS from their published schedules and are offered only to the employees of the hospitals that may ride them. The M2 shuttle is open to all ten hospitals, and an employee who uses it is assumed to absorb its fare. r5r takes a shuttle only when it beats walking and transit, and the Shuttles setting switches all of them off to show the difference. The r5r engine determines the best mode and route at that time of day (e.g., a walk can replace a bus trip when the walk is faster than the wait plus the ride). It does not account for real-time delays, traffic, shutdowns, or crowding.`],
+  ['Last mile', `The trip between a key station and the hospital, in door-to-door minutes, for each station and hospital pair. It comes from r5r on MBTA GTFS and OpenStreetMap, using the median over a one hour window (06:00 to 07:00 going to work, 19:30 to 20:30 going home).${WALK ? ` Walking is modeled at ${WALK.walkMph} miles per hour (${WALK.walkKmh} km/h), with at most ${WALK.maxWalkMin} minutes of walking in one trip.` : ''} The hospital shuttles (Longwood Medical Area, Mass General Brigham and Boston Medical Center) were built as GTFS from their published schedules and are offered only to the employees of the hospitals that may ride them. The M2 shuttle is open to all ten hospitals, and an employee who uses it is assumed to absorb its fare. r5r takes a shuttle only when it beats walking and transit. The Shuttles setting starts Off, so the first view shows MBTA service and walking only. Set it to On to add the hospital shuttles and see the difference. The r5r engine determines the best mode and route at that time of day (e.g., a walk can replace a bus trip when the walk is faster than the wait plus the ride). It does not account for real-time delays, traffic, shutdowns, or crowding.`],
   ['Transfer tolerance', `The most vehicles a worker will ride between the key station and the hospital. The train that brings the worker to the key station is not counted, and a shuttle counts as one vehicle. No transfers allows one ride (a bus, a subway line or a shuttle, or walking only). One transfer allows two rides, and two transfers allows three. A tolerance that is too low can make a hospital unreachable from a station, and every train to that pair then scores Missed.`],
   ['Usable trains', `A train scores Usable when it falls inside the minimum to maximum range. Too early (AM) or Too long a wait (PM) means it is beyond the maximum. Missed means it is under the minimum, or is not possible to make. (e.g., "AM 1 of 3" means one usable train out of three AM trains counted. See more on how trains are counted/qualified below in Usability window).`],
-  ['Usable share', `The percentage of a line's counted trains that score Usable, with AM and PM trains added together. Usable share = (usable AM trains + usable PM trains) ÷ (AM trains counted + PM trains counted). Example: AM 1 of 3 and PM 0 of 2 is 1 usable train out of 5 counted, a usable share of 20%. Both directions go into one number because we heard that even if an AM (inbound) train were usable 100% of the time, if PM (outbound) service was 0% usable, hospital staff will not take the Commuter Rail at all and will drive instead, since the evening service does not fit their shift. The summary box at the top shows this share averaged across all pairs, weighted by each pair’s TAM, because the same train is scored once for every hospital it serves from a key station.`],
+  ['Employees with a usable train', `The share of the TAM (the employees in the chosen TAM type) who live where the pair has at least one usable train. AM is at least one usable train to work, PM is at least one usable train home, and Both is at least one in each direction, which matches the pair status Usable AM and PM. Because Both needs a usable train in each direction, it is never higher than AM or PM. One usable train is a low bar, so read this together with the share of trains that are usable.`],
+  ['Share of trains that are usable', `The AM and PM usable shares, each averaged across all pairs and weighted by each pair’s TAM (see Usable share below for how a pair’s share is calculated).`],
+  ['Usable share', `The percentage of a line's counted trains that score Usable, with AM and PM trains added together. Usable share = (usable AM trains + usable PM trains) ÷ (AM trains counted + PM trains counted). Example: AM 1 of 3 and PM 0 of 2 is 1 usable train out of 5 counted, a usable share of 20%. Both directions go into one number because we heard that even if an AM (inbound) train were usable 100% of the time, if PM (outbound) service was 0% usable, hospital staff will not take the Commuter Rail at all and will drive instead, since the evening service does not fit their shift. The summary box at the top shows the AM and PM shares separately, each averaged across all pairs and weighted by each pair’s TAM, because the same train is scored once for every hospital it serves from a key station.`],
   ['Usability window', `A time window (currently set at ${WINDOW / 60} hours, or ${WINDOW} minutes) that controls which of the MBTA’s CR trains are counted and scored for usability. A train is counted only if the worker would reach the hospital no more than ${WINDOW / 60} hours before shift start (AM), or if it leaves the platform no more than ${WINDOW / 60} hours after the earliest the worker could be there (PM). Trains outside the window are left out, so very early and very late trains do not skew and lower the usable share. Missed trains inside the window still count. Example: with a 7 AM shift, a train that gets the worker to the hospital before 5:00 AM is not counted. With a 7 PM shift end, 30 minutes of wrap-up and a 20 minute last mile, the earliest the worker could be on the platform is 7:50 PM, so trains leaving after 9:50 PM are not counted.`],
   ['Opportunity Score', `TAM × (1 − usable share), divided by the same number for the pair with the biggest gap. The biggest gap scores 1.00. Example (default settings): Lansdowne Framingham/Worcester for BWH has a TAM of 1,194 and a usable share of 20%, so its gap is 1,194 × 0.80 = 955. North Station Haverhill for MGH has the biggest gap at 2,558 (2,558 × 1.00), so Lansdowne scores 955 ÷ 2,558 = 0.37. It is a ranking, not an absolute standard.`],
   ['Opportunity Tier', `High is 0.50 and above, Medium is 0.25 to 0.49, Low is under 0.25. Because the score is relative to the biggest gap, a High line has at least half the unmet need of the largest line. The tier describes the size of the gap, not how good the service is.`],
   ['Monthly revenue at stake', `Monthly pass revenue at the take-up rate shown, multiplied by the share of the pair’s trains that are not usable. This is based on interpolating the cost of the MBTA Fare Zone of each employee based on their zip code. It is a ceiling, not a forecast. The Opportunity Score does not take into account nor is weighted by monthly revenue; i.e., this value is only meant to support our primary argument, which is to improve access to a critical but inflexible, on-site employee population. Revenue for the Total TAM comes directly from the hospital counts. Revenue for Within 30 minutes and the Zone 1A counts are estimated for each hospital by splitting the line and station figures, until they are provided by hospital.`],
+  ['Include Zone 1A tier', `Zone 1A employees pay a flat $90 a month for a pass. They are left out of the monthly revenue figures unless this is set to Yes. It changes revenue only and does not change the TAM, the usable trains or the Opportunity Score.`],
   ['Pass take-up rate', `We didn’t want to assume that if service were adjusted to fit the 7 AM – 7 PM hospital schedules, Perq pass adoption would be total and immediate. So, we added a toggle that allows the model to adjust monthly revenue at stake. The default is a conservative 5% adoption. This means that if 5% of that line’s TAM purchased Perq passes, X amount of revenue would be gained (and is therefore revenue currently at-stake, since we assume all staff in our analysis do not currently ride the Commuter Rail. With more complete adoption data from the hospitals and/or the MBTA, we could determine what proportion of this market is currently uncaptured and accordingly refine the monthly revenue at stake.)`]
 ];
 
@@ -221,25 +225,24 @@ function run(){
     <td class="tier ${r.tier}">${r.tier} opportunity</td><td class="n">${usd(r.atStake)}</td></tr>` + (isOpen ? detail(r, ctx) : '');
   }).join('');
 
-  $('more').innerHTML = rows.length <= LIST_CAP ? '' : showAll
-    ? `Showing all ${rows.length} pairs. <button type="button" id="moreBtn">Show top ${LIST_CAP} only</button>`
-    : `Showing the ${LIST_CAP} pairs with the biggest gaps out of ${rows.length}. The summary figures above include all ${rows.length}. <button type="button" id="moreBtn">Show all ${rows.length} pairs</button>`;
+  $('more').innerHTML = rows.length <= LIST_CAP ? '' : `<button type="button" id="moreBtn" aria-expanded="${showAll}">${showAll ? 'See less' : 'See more'}</button>`;
   const sum = f => rows.reduce((a, r) => a + f(r), 0);
   const amScored = sum(r => r.amScores.length), pmScored = sum(r => r.pmScores.length);
   const amUsable = sum(r => r.amUse), pmUsable = sum(r => r.pmUse);
-  const amNone = rows.filter(r => r.amUse === 0).length, pmNone = rows.filter(r => r.pmUse === 0).length;
   const tamTotal = sum(r => r.tam);
-  const pct = (a, b) => b ? ` (${Math.round(a / b * 100)}%)` : '';
   const n = rows.length, tt = $('TAM_Type').value;
   // The same train is scored once for every hospital row of its line and station, so the headline weights each pair's usable share by its TAM
   const wpct = d => { const ok = rows.filter(r => (d === 'am' ? r.amScores : r.pmScores).length > 0), w = ok.reduce((a, r) => a + r.tam, 0);
     return w ? Math.round(ok.reduce((a, r) => a + r.tam * (d === 'am' ? r.amUse / r.amScores.length : r.pmUse / r.pmScores.length), 0) / w * 100) + '%' : 'n/a'; };
   const revNone = f => usd(rows.filter(f).reduce((a, r) => a + r.rev, 0));
+  // Share of the TAM (employees) living where the pair meets a test, so every percentage below is on the same basis and higher is better
+  const tamShare = f => tamTotal ? Math.round(rows.filter(f).reduce((a, r) => a + r.tam, 0) / tamTotal * 100) + '%' : 'n/a';
+  const trio = (k, am, pm, both) => `<div class="stat"><span>${k}</span><div class="ln"><em class="ap am">AM</em><b>${am}</b></div><div class="ln"><em class="ap pm">PM</em><b>${pm}</b></div><div class="ln"><em class="ap both">Both</em><b>${both}</b></div></div>`;
   const duo = (k, am, pm) => `<div class="stat"><span>${k}</span><div class="ln"><em class="ap am">AM</em><b>${am}</b></div><div class="ln"><em class="ap pm">PM</em><b>${pm}</b></div></div>`;
   const one = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b><small>${tt}</small></div>`;
   $('stats').innerHTML =
-    duo('Usable trains, weighted by employees', wpct('am'), wpct('pm')) +
-    duo('Pairs with no usable train', `${amNone} of ${n}${pct(amNone, n)}`, `${pmNone} of ${n}${pct(pmNone, n)}`) +
+    trio('Employees with a usable train', tamShare(r => r.amUse > 0), tamShare(r => r.pmUse > 0), tamShare(r => r.amUse > 0 && r.pmUse > 0)) +
+    duo('Share of trains that are usable', wpct('am'), wpct('pm')) +
     one('TAM', fmt(tamTotal)) +
     one('Monthly pass revenue potential', usd(sum(r => r.rev))) +
     duo('Revenue on pairs with no usable train', revNone(r => r.amUse === 0), revNone(r => r.pmUse === 0));
@@ -251,7 +254,13 @@ if (PAIRS[0] && PAIRS[0].rides) {
 }
 document.querySelectorAll('.settings input,.settings select').forEach(el => el.addEventListener('input', run));
 const toggle = tr => { if (!tr || !tr.dataset.k) return; const k = tr.dataset.k; open.has(k) ? open.delete(k) : open.add(k); run(); };
-$('more').addEventListener('click', e => { if (e.target.closest('button')) { showAll = !showAll; run(); } });
+$('more').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const top = b.getBoundingClientRect().top, collapsing = showAll;
+  showAll = !showAll; run();
+  // After See less, keep the button under the pointer instead of leaving the reader at the bottom of a long page
+  const nb = $('moreBtn'); if (collapsing && nb) window.scrollBy(0, nb.getBoundingClientRect().top - top);
+});
 $('rows').addEventListener('click', e => toggle(e.target.closest('tr.pair')));
 $('rows').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e.target.closest('tr.pair')); } });
 const defsBox = $('defs'), infoBtn = $('info');
