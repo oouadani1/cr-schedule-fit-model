@@ -96,7 +96,7 @@ tr:last-child td{border-bottom:0}
 <div class="wrap"><table>
 <thead><tr>
 <th class="n">Opportunity Ranking</th><th>CR Line</th><th>Key Station</th><th>Hospital</th><th class="n">TAM</th>
-<th>Usable trains</th><th>Pair Status</th><th>Opportunity Score</th><th>Opportunity Tier</th><th class="n">Monthly revenue at stake</th>
+<th>Usable trains</th><th>Opportunity Score</th><th>Opportunity Tier</th><th class="n">Monthly revenue at stake</th>
 </tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
@@ -151,7 +151,7 @@ const DEFS = [
   ['Last mile', `The trip between a key station and the hospital, in door-to-door minutes, for each station and hospital pair. It comes from r5r on MBTA GTFS and OpenStreetMap, using the median over a one hour window (06:00 to 07:00 going to work, 19:30 to 20:30 going home).${WALK ? ` Walking is modeled at ${WALK.walkMph} miles per hour (${WALK.walkKmh} km/h), with at most ${WALK.maxWalkMin} minutes of walking in one trip.` : ''} The hospital shuttles (Longwood Medical Area, Mass General Brigham and Boston Medical Center) were built as GTFS from their published schedules and are offered only to the employees of the hospitals that may ride them. The M2 shuttle is open to all ten hospitals, and an employee who uses it is assumed to absorb its fare. r5r takes a shuttle only when it beats walking and transit. The Shuttles setting starts Off, so the first view shows MBTA service and walking only. Set it to On to add the hospital shuttles and see the difference. The r5r engine determines the best mode and route at that time of day (e.g., a walk can replace a bus trip when the walk is faster than the wait plus the ride). It does not account for real-time delays, traffic, shutdowns, or crowding.`],
   ['Transfer tolerance', `The most vehicles a worker will ride between the key station and the hospital. The train that brings the worker to the key station is not counted, and a shuttle counts as one vehicle. No transfers allows one ride (a bus, a subway line or a shuttle, or walking only). One transfer allows two rides, and two transfers allows three. A tolerance that is too low can make a hospital unreachable from a station, and every train to that pair then scores Missed.`],
   ['Usable trains', `A train scores Usable when it falls inside the minimum to maximum range. Too early (AM) or Too long a wait (PM) means it is beyond the maximum. Missed means it is under the minimum, or is not possible to make. (e.g., "AM 1 of 3" means one usable train out of three AM trains counted. See more on how trains are counted/qualified below in Usability window).`],
-  ['Employees with a usable train', `The share of the TAM (the employees in the chosen TAM type) who live where the pair has at least one usable train. AM is at least one usable train to work, PM is at least one usable train home, and Both is at least one in each direction, which matches the pair status Usable AM and PM. Because Both needs a usable train in each direction, it is never higher than AM or PM. One usable train is a low bar, so read this together with the share of trains that are usable.`],
+  ['Employees with a usable train', `The share of the TAM (the employees in the chosen TAM type) who live where the pair has at least one usable train. AM is at least one usable train to work, PM is at least one usable train home, and Both is at least one in each direction, which means a usable train in both directions for that pair. Because Both needs a usable train in each direction, it is never higher than AM or PM. One usable train is a low bar, so read this together with the share of trains that are usable.`],
   ['Share of trains that are usable', `The AM and PM usable shares, each averaged across all pairs and weighted by each pair’s TAM (see Usable share below for how a pair’s share is calculated).`],
   ['Usable share', `The percentage of a line's counted trains that score Usable, with AM and PM trains added together. Usable share = (usable AM trains + usable PM trains) ÷ (AM trains counted + PM trains counted). Example: AM 1 of 3 and PM 0 of 2 is 1 usable train out of 5 counted, a usable share of 20%. Both directions go into one number because we heard that even if an AM (inbound) train were usable 100% of the time, if PM (outbound) service was 0% usable, hospital staff will not take the Commuter Rail at all and will drive instead, since the evening service does not fit their shift. The summary box at the top shows the AM and PM shares separately, each averaged across all pairs and weighted by each pair’s TAM, because the same train is scored once for every hospital it serves from a key station.`],
   ['Usability window', `A time window (currently set at ${WINDOW / 60} hours, or ${WINDOW} minutes) that controls which of the MBTA’s CR trains are counted and scored for usability. A train is counted only if the worker would reach the hospital no more than ${WINDOW / 60} hours before shift start (AM), or if it leaves the platform no more than ${WINDOW / 60} hours after the earliest the worker could be there (PM). Trains outside the window are left out, so very early and very late trains do not skew and lower the usable share. Missed trains inside the window still count. Example: with a 7 AM shift, a train that gets the worker to the hospital before 5:00 AM is not counted. With a 7 PM shift end, 30 minutes of wrap-up and a 20 minute last mile, the earliest the worker could be on the platform is 7:50 PM, so trains leaving after 9:50 PM are not counted.`],
@@ -180,7 +180,7 @@ function detail(r, c) {
     const label = s === 1 ? 'Too long a wait' : res[s];
     return `<div class="tl"><b>${clock(t)}</b> leaves ${p.station}<span class="sep">|</span>${clock(c.shiftEnd)} shift end <i>+</i> ${c.wrap} min wrap-up <i>+</i> ${lastMile(p, 'pm')} <i>=</i> <b>${clock(earliest)}</b> at ${p.station}<span class="sep">|</span>${gap}<span class="res r${s}">${label}</span></div>`;
   }).join('') || '<div class="tl">No trains</div>';
-  return `<tr class="detail"><td colspan="10"><div class="dh"><em class="ap am">AM</em> buffer ${c.amMin} to ${c.amMax} min</div>${am}<div class="dh"><em class="ap pm">PM</em> platform wait ${c.pmMin} to ${c.pmMax} min</div>${pm}</td></tr>`;
+  return `<tr class="detail"><td colspan="9"><div class="dh"><em class="ap am">AM</em> buffer ${c.amMin} to ${c.amMax} min</div>${am}<div class="dh"><em class="ap pm">PM</em> platform wait ${c.pmMin} to ${c.pmMax} min</div>${pm}</td></tr>`;
 }
 
 function run(){
@@ -202,10 +202,8 @@ function run(){
     const tam = within30 ? p.tam30 : p.tamAccess;
     const rev = ((within30 ? p.rev30 : p.revAccess) - (incl1A ? 0 : ZONE_1A_PASS * (within30 ? p.z1a30 : p.z1aAccess))) * takeUp;
     const gap = ratio === null ? 0 : tam * (1 - ratio);
-    const amOk = amUse > 0, pmOk = pmUse > 0;
-    const status = amOk && pmOk ? 'Usable AM and PM' : amOk ? 'AM usable, PM gap' : pmOk ? 'PM usable, AM gap' : 'Gap in AM and PM';
     const atStake = ratio === null ? 0 : rev * (1 - ratio);
-    return {p, am, pm, tam, rev, atStake, amScores, pmScores, amUse, pmUse, gap, key: gap + (i + 2) / 100000, status};
+    return {p, am, pm, tam, rev, atStake, amScores, pmScores, amUse, pmUse, gap, key: gap + (i + 2) / 100000};
   });
   const max = Math.max(...rows.map(r => r.gap));
   rows.forEach(r => {
@@ -220,8 +218,7 @@ function run(){
     const k = r.p.line + '|' + r.p.station + '|' + r.p.hospitals, isOpen = open.has(k);
     return `<tr class="pair${isOpen ? ' open' : ''}" data-k="${k}" tabindex="0">
     <td class="n">${i + 1}</td><td>${r.p.line}</td><td>${r.p.station}</td><td>${r.p.hospitals}</td><td class="n">${fmt(r.tam)}</td>
-    <td>AM ${r.amUse} of ${r.amScores.length}, PM ${r.pmUse} of ${r.pmScores.length}</td><td>${r.status}</td>
-    <td><span class="bar ${r.tier}" style="width:${Math.round(r.opp * 40)}px"></span>${r.opp.toFixed(2)}</td>
+    <td>AM ${r.amUse} of ${r.amScores.length}, PM ${r.pmUse} of ${r.pmScores.length}</td>    <td><span class="bar ${r.tier}" style="width:${Math.round(r.opp * 40)}px"></span>${r.opp.toFixed(2)}</td>
     <td class="tier ${r.tier}">${r.tier} opportunity</td><td class="n">${usd(r.atStake)}</td></tr>` + (isOpen ? detail(r, ctx) : '');
   }).join('');
 
