@@ -12,6 +12,12 @@ main{max-width:1200px;margin:0 auto;padding:24px 16px 48px}
 h1{font-size:22px;margin:0}
 .sub{color:var(--muted);margin:2px 0 18px}
 .sub p{margin:0}
+.intro{position:relative}
+.moretxt{font:inherit;color:var(--purple);background:none;border:0;padding:0;margin:0 0 0 2px;cursor:pointer}
+.moretxt:hover,.moretxt:focus-visible{text-decoration:underline}
+.introfull{position:absolute;z-index:20;top:100%;left:0;margin-top:6px;width:min(640px,100%);max-height:70vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.12);padding:12px 16px;font-size:14px}
+.introfull[hidden]{display:none}
+.hint{color:var(--muted);font-size:13px;margin:0 0 6px}
 .src{border-left:3px solid var(--line);padding-left:12px;color:var(--muted);font-size:13px;margin:18px 0 0}
 .more{display:flex;justify-content:center;margin:14px 0 0}
 .more button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 0;width:120px;cursor:pointer}
@@ -73,25 +79,26 @@ tr:last-child td{border-bottom:0}
 <div class="ttl"><h1>CR Schedule Fit Model</h1><button class="info" id="info" type="button" aria-label="Key terms" aria-expanded="false" aria-controls="defs">i</button></div>
 <dl class="defs" id="defs" hidden></dl>
 </div>
-<div class="sub"><p class="summ">This model tests transit access for inflexible, on-site hospital staff by assessing how well scheduled Commuter Rail service fits the default 7 AM to 7 PM hospital shift. It counts the inbound and outbound trains a worker could actually take to work and home from each line, key station and hospital, then ranks those pairs by how many hospital staff live along the line and how few of those trains fit. The geospatial analysis for Total Addressable Market (TAM) was done in ArcGIS, the schedule analysis in R, and this interface is built in HTML. Click on a CR Line, Key Station and Hospital pair to see a breakdown of how those trains are scored and why.</p></div>
+<div class="sub intro"><p class="summ">This model tests transit access for inflexible, on-site hospital staff<button type="button" class="moretxt" id="introMore" aria-expanded="false" aria-controls="introFull">......(more)</button></p><div class="introfull" id="introFull" hidden><p>This model tests transit access for inflexible, on-site hospital staff by assessing how well scheduled Commuter Rail service fits the default 7 AM to 7 PM hospital shift. It counts the inbound and outbound trains a worker could actually take to work and home from each line, key station and hospital, then ranks those pairs by how many hospital staff live along the line and how few of those trains fit. The geospatial analysis for Total Addressable Market (TAM) was done in ArcGIS, the schedule analysis in R, and this interface is built in HTML. Click on a CR Line, Key Station and Hospital pair to see a breakdown of how those trains are scored and why.</p></div></div>
 
 <div class="settings">
   <label>ShiftStart<input id="ShiftStart" type="time" value="07:00"></label>
   <label>ShiftEnd<input id="ShiftEnd" type="time" value="19:00"></label>
-  <label>AM Minimum<input id="AM_Min" type="number" min="0" step="1" value="15"></label>
-  <label>AM Maximum<input id="AM_Max" type="number" min="0" step="1" value="45"></label>
-  <label>PM Minimum<input id="PM_Min" type="number" min="0" step="1" value="15"></label>
-  <label>PM Maximum<input id="PM_Max" type="number" min="0" step="1" value="45"></label>
+  <label>AM minBuff<input id="AM_Min" type="number" min="0" step="1" value="15"></label>
+  <label>AM maxBuff<input id="AM_Max" type="number" min="0" step="1" value="45"></label>
+  <label>PM minBuff<input id="PM_Min" type="number" min="0" step="1" value="15"></label>
+  <label>PM maxBuff<input id="PM_Max" type="number" min="0" step="1" value="45"></label>
   <label>WrapUp<input id="WrapUp" type="number" min="0" step="1" value="30"></label>
   <label>Include Zone 1A tier<select id="Include_1A"><option>No</option><option>Yes</option></select></label>
   <label>Pass take-up rate (%)<input id="TakeUp" type="number" min="0" max="100" step="1" value="5"></label>
   <label class="wide">Total Addressable Market (TAM) Type<select id="TAM_Type"><option>Total</option><option selected>Within 30 minutes</option></select></label>
   <label>Shuttles<select id="Shuttles"><option>On</option><option selected>Off</option></select></label>
 </div>
-<div class="err" id="err">Each Minimum must not be larger than its Maximum.</div>
+<div class="err" id="err">Each minBuff must not be larger than its maxBuff.</div>
 
 <div class="stats" id="stats"></div>
 
+<p class="hint">Click a row to see how its trains are scored and why.</p>
 <div class="wrap"><table>
 <thead><tr>
 <th class="n">Ranking</th><th>CR Line</th><th>Key Station</th><th>Hospital</th><th class="n">TAM</th>
@@ -139,11 +146,11 @@ const DEFS = [
   ['TAM within 30 minutes', `Filters hospital staff by whose train ride to the key station is 30 minutes or less, for a remaining total of 38,277. This does not represent current ridership, nor does it represent a door-to-door total commute time. All TAM data was sourced directly from each of the hospitals in this analysis.`],
   ['CR line, key station, hospital and pair', `The seven Commuter Rail stations our 10 analysis hospitals are primarily reached from. A pair is one Commuter Rail line at one key station for one hospital, so a line that reaches several hospitals from the same station appears once for each hospital, with that hospital's employees counted in its TAM. Tufts Medical Center employees on the four lines that stop at both Back Bay and South Station are split evenly between the two stations.`],
   ['ShiftStart', `The start and end time of a hospital shift. We heard the most commonly underserved shift is the 7 AM-7 PM block. This is the primary variable and determines the model’s outcomes, and can be adjusted to explore different scenarios and outcomes.`],
-  ['AM Minimum and Maximum', `AM minimum is minutes before a ShiftStart that a hospital staff prefers to reach their hospital. AM maximum is how early in minutes a hospital staff would tolerate reaching the hospital. The model assumes reasonable defaults of AM Min = 15 min (meaning arriving at least 15 minutes before shift start) and AM Max = 45 min (meaning arriving no more than 45 minutes before shift start); defaults based on the nurse survey. These variables are essentially buffers to account for different travel behaviors and preferences.`],
-  ['PM Minimum and Maximum', `PM minimum is the shortest wait time at the key station that feels comfortable. PM maximum is the longest wait tolerable. The model assumes reasonable defaults of PM Min = 15 min (meaning their train leaves at least 15 minutes after a hospital staff arrives to the station) and PM Max = 45 min (meaning a hospital staff is not waiting more than 45 minutes at the station); defaults based on the nurse survey.`],
+  ['AM minBuff and maxBuff', `AM minBuff is the minimum buffer, in minutes, that a hospital staff member prefers between reaching the hospital and the ShiftStart. AM maxBuff is the maximum buffer, which is how many minutes before the shift starts a staff member would tolerate reaching the hospital. The model assumes reasonable defaults of AM minBuff = 15 min (meaning arriving at least 15 minutes before shift start) and AM maxBuff = 45 min (meaning arriving no more than 45 minutes before shift start). The defaults are based on the nurse survey. "Buff" is short for buffer. These variables account for different travel behaviors and preferences.`],
+  ['PM minBuff and maxBuff', `PM minBuff is the shortest wait at the key station that feels comfortable. PM maxBuff is the longest wait a staff member would tolerate. The model assumes reasonable defaults of PM minBuff = 15 min (meaning their train leaves at least 15 minutes after a hospital staff member arrives at the station) and PM maxBuff = 45 min (meaning a staff member is not waiting more than 45 minutes at the station). The defaults are based on the nurse survey.`],
   ['WrapUp', `Minutes after ShiftEnd before a worker can leave the unit and start toward their station (many hospital staff must fill out a hand-off/wrap-up report, which we heard can take up to 30 min after the end of their shift).`],
   ['Last mile', `The trip between a key station and the hospital, in door-to-door minutes, for each station and hospital pair. It comes from r5r on MBTA GTFS and OpenStreetMap. Every trip is routed at its actual time of day. In the morning each train is routed from the minute it reaches the key station, and in the evening the worker is routed from the minute they leave the hospital (shift end plus wrap-up), so the wait for the next bus, subway or shuttle is the real wait at that minute. Each trip lists its legs, for example 3 min walk + 4 min wait for Bus 57 + 6 min Bus 57 trip + 2 min walk (15 min trip). A trip that is only a walk reads, for example, 13 min walk. A trip may use up to three vehicles (two transfers). Limiting it to fewer transfers changed the headline figures by one point or less, so the page does not offer that as a setting. When a trip uses two or more vehicles, the wait and the ride are each one figure for the whole trip, and the vehicles are listed in the order taken. The name of the stop where the walk ends is not shown.${WALK ? ` Walking is modeled at ${WALK.walkMph} miles per hour (${WALK.walkKmh} km/h), with at most ${WALK.maxWalkMin} minutes of walking in one trip.` : ''} The Longwood Medical Area shuttles use the timetable in Longwood Collective’s own GTFS (a Passio export received on 7 December 2026). Where that feed gives only the start and end time of a loop, the times at the stops in between are spread by distance along the loop. The Mass General Brigham and Boston Medical Center shuttles were built as GTFS from their published schedules. Each shuttle is offered only to the employees of the hospitals that may ride it. The M2 shuttle is open to all ten hospitals, and an employee who uses it is assumed to absorb its fare. r5r takes a shuttle only when it beats walking and transit. The Shuttles setting starts Off, so the first view shows MBTA service and walking only. Set it to On to add the hospital shuttles and see the difference. It does not account for real-time delays, traffic, shutdowns, or crowding.`],
-  ['Usable trains', `A train scores Usable when it falls inside the minimum to maximum range. Too early (AM) or Too long a wait (PM) means it is beyond the maximum. Missed means it is under the minimum, or is not possible to make. (e.g., "AM 1 of 3" means one usable train out of three AM trains counted. See more on how trains are counted/qualified below in Usability window).`],
+  ['Usable trains', `A train scores Usable when it falls inside the minBuff to maxBuff range. Too early (AM) or Too long a wait (PM) means it is beyond the maxBuff. Missed means it is under the minBuff, or is not possible to make. (e.g., "AM 1 of 3" means one usable train out of three AM trains counted. See more on how trains are counted/qualified below in Usability window).`],
   ['Employees with a usable train', `The share of the TAM (the employees in the chosen TAM type) who live where the pair has at least one usable train. AM is at least one usable train to work, PM is at least one usable train home, and Both is at least one in each direction, which means a usable train in both directions for that pair. Because Both needs a usable train in each direction, it is never higher than AM or PM. One usable train is a low bar, so read this together with the share of trains that are usable.`],
   ['Share of trains that are usable', `The AM and PM usable shares, each averaged across all pairs and weighted by each pair’s TAM (see Usable share below for how a pair’s share is calculated).`],
   ['Usable share', `The percentage of a line's counted trains that score Usable, with AM and PM trains added together. Usable share = (usable AM trains + usable PM trains) ÷ (AM trains counted + PM trains counted). Example: AM 1 of 3 and PM 0 of 2 is 1 usable train out of 5 counted, a usable share of 20%. Both directions go into one number because we heard that even if an AM (inbound) train were usable 100% of the time, if PM (outbound) service was 0% usable, hospital staff will not take the Commuter Rail at all and will drive instead, since the evening service does not fit their shift. The summary box at the top shows the AM and PM shares separately, each averaged across all pairs and weighted by each pair’s TAM, because the same train is scored once for every hospital it serves from a key station.`],
@@ -176,7 +183,7 @@ function detail(r, c) {
     const label = s === 1 ? 'Too long a wait' : res[s];
     return `<div class="tl"><b>${clock(t)}</b> leaves ${p.station}<span class="sep">|</span>${out} <i>=</i> <b>${clock(earliest)}</b> at ${p.station}<span class="sep">|</span>${gap}<span class="res r${s}">${label}</span></div>`;
   }).join('') || '<div class="tl">No trains</div>';
-  return `<tr class="detail"><td colspan="9"><div class="dh"><em class="ap am">AM</em> buffer ${c.amMin} to ${c.amMax} min</div>${am}<div class="dh"><em class="ap pm">PM</em> platform wait ${c.pmMin} to ${c.pmMax} min; workers leave the hospital at ${clock(c.shiftEnd + c.wrap)} (${clock(c.shiftEnd)} shift end + ${c.wrap} min wrap-up)</div>${pm}</td></tr>`;
+  return `<tr class="detail"><td colspan="9"><div class="dh"><em class="ap am">AM</em> buffer ${c.amMin} to ${c.amMax} min</div>${am}<div class="dh"><em class="ap pm">PM</em> buffer (wait at the platform) ${c.pmMin} to ${c.pmMax} min; workers leave the hospital at ${clock(c.shiftEnd + c.wrap)} (${clock(c.shiftEnd)} shift end + ${c.wrap} min wrap-up)</div>${pm}</td></tr>`;
 }
 
 function run(){
@@ -256,8 +263,11 @@ const defsBox = $('defs'), infoBtn = $('info');
 defsBox.innerHTML = DEFS.map(d => `<dt>${d[0]}</dt><dd>${d[1]}</dd>`).join('');
 const setDefs = on => { defsBox.hidden = !on; infoBtn.setAttribute('aria-expanded', on); };
 infoBtn.addEventListener('click', () => setDefs(defsBox.hidden));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') setDefs(false); });
-document.addEventListener('click', e => { if (!e.target.closest('.hd')) setDefs(false); });
+const introBox = $('introFull'), introBtn = $('introMore');
+const setIntro = on => { introBox.hidden = !on; introBtn.setAttribute('aria-expanded', on); };
+introBtn.addEventListener('click', () => setIntro(introBox.hidden));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { setDefs(false); setIntro(false); } });
+document.addEventListener('click', e => { if (!e.target.closest('.hd')) setDefs(false); if (!e.target.closest('.intro')) setIntro(false); });
 run();
 </script>
 </body>
