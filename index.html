@@ -85,17 +85,17 @@ tr:last-child td{border-bottom:0}
 <div class="settings">
   <label>ShiftStart<input id="ShiftStart" type="time" value="07:00"></label>
   <label>ShiftEnd<input id="ShiftEnd" type="time" value="19:00"></label>
-  <label>AM minimum buffer<input id="AM_Min" type="number" min="0" step="1" value="15"></label>
-  <label>AM maximum buffer<input id="AM_Max" type="number" min="0" step="1" value="45"></label>
-  <label>PM minimum buffer<input id="PM_Min" type="number" min="0" step="1" value="15"></label>
-  <label>PM maximum buffer<input id="PM_Max" type="number" min="0" step="1" value="45"></label>
+  <label>Earliest Arrival to Unit<input id="AM_Max" type="number" min="0" step="1" value="45"></label>
+  <label>Latest Arrival to Unit<input id="AM_Min" type="number" min="0" step="1" value="15"></label>
+  <label>Minimum Platform Wait<input id="PM_Min" type="number" min="0" step="1" value="15"></label>
+  <label>Maximum Platform Wait<input id="PM_Max" type="number" min="0" step="1" value="45"></label>
   <label>WrapUp<input id="WrapUp" type="number" min="0" step="1" value="30"></label>
   <label>Include Zone 1A tier<select id="Include_1A"><option>No</option><option>Yes</option></select></label>
   <label>Pass adoption (%)<input id="TakeUp" type="number" min="0" max="100" step="1" value="5"></label>
   <label class="tamw">TAM Type<select id="TAM_Type"><option>Total</option><option selected>Within 30 minutes</option></select></label>
   <label>Shuttles<select id="Shuttles"><option>On</option><option selected>Off</option></select></label>
 </div>
-<div class="err" id="err">Each minimum buffer must not be larger than its maximum buffer.</div>
+<div class="err" id="err">Earliest Arrival to Unit must be at least as large as Latest Arrival to Unit, and Minimum Platform Wait must not be larger than Maximum Platform Wait.</div>
 
 <div class="stats" id="stats"></div>
 
@@ -146,11 +146,11 @@ const DEFS = [
   ['TAM within 30 minutes', `Filters hospital staff by whose train ride to the key station is 30 minutes or less, for a remaining total of 38,277. This does not represent current ridership, nor does it represent a door-to-door total commute time. All TAM data was sourced directly from each of the hospitals in this analysis.`],
   ['CR line, key station, hospital and pair', `The seven Commuter Rail stations our 10 analysis hospitals are primarily reached from. A pair is one Commuter Rail line at one key station for one hospital, so a line that reaches several hospitals from the same station appears once for each hospital, with that hospital's employees counted in its TAM. Tufts Medical Center employees on the four lines that stop at both Back Bay and South Station are split evenly between the two stations.`],
   ['ShiftStart', `The start and end time of a hospital shift. We heard the most commonly underserved shift is the 7 AM-7 PM block. This is the primary variable and determines the model’s outcomes, and can be adjusted to explore different scenarios and outcomes.`],
-  ['AM minimum and maximum buffer', `The AM minimum buffer is the fewest minutes a hospital staff member prefers between reaching the hospital and the ShiftStart. The AM maximum buffer is the most minutes before the shift starts that a staff member would tolerate reaching the hospital. The model assumes reasonable defaults of 15 min for the AM minimum buffer (arriving at least 15 minutes before shift start) and 45 min for the AM maximum buffer (arriving no more than 45 minutes before shift start). The defaults are based on the nurse survey. These variables account for different travel behaviors and preferences.`],
-  ['PM minimum and maximum buffer', `The PM minimum buffer is the shortest wait at the key station that feels comfortable. The PM maximum buffer is the longest wait a staff member would tolerate. The model assumes reasonable defaults of 15 min for the PM minimum buffer (their train leaves at least 15 minutes after a hospital staff member arrives at the station) and 45 min for the PM maximum buffer (a staff member is not waiting more than 45 minutes at the station). The defaults are based on the nurse survey.`],
+  ['Earliest and Latest Arrival to Unit', `Both are entered as minutes before the ShiftStart. Earliest Arrival to Unit is the most minutes before the shift starts that a hospital staff member would tolerate reaching their unit. Latest Arrival to Unit is the fewest minutes before the shift starts that a staff member prefers. The model assumes reasonable defaults of 45 min for Earliest Arrival to Unit (arriving no more than 45 minutes before shift start) and 15 min for Latest Arrival to Unit (arriving at least 15 minutes before shift start). The defaults are based on the nurse survey. These variables account for different travel behaviors and preferences.`],
+  ['Minimum and Maximum Platform Wait', `Minimum Platform Wait is the shortest wait at the key station that feels comfortable. Maximum Platform Wait is the longest wait a staff member would tolerate. The model assumes reasonable defaults of 15 min for Minimum Platform Wait (their train leaves at least 15 minutes after a hospital staff member arrives at the station) and 45 min for Maximum Platform Wait (a staff member is not waiting more than 45 minutes at the station). The defaults are based on the nurse survey.`],
   ['WrapUp', `Minutes after ShiftEnd before a worker can leave the unit and start toward their station (many hospital staff must fill out a hand-off/wrap-up report, which we heard can take up to 30 min after the end of their shift).`],
   ['Last mile', `The trip between a key station and the hospital, in door-to-door minutes, for each station and hospital pair. It comes from r5r on MBTA GTFS and OpenStreetMap. Every trip is routed at its actual time of day. In the morning each train is routed from the minute it reaches the key station, and in the evening the worker is routed from the minute they leave the hospital (shift end plus wrap-up), so the wait for the next bus, subway or shuttle is the real wait at that minute. Each trip lists its legs, for example 3 min walk + 4 min wait for Bus 57 + 6 min Bus 57 trip + 2 min walk (15 min trip). A trip that is only a walk reads, for example, 13 min walk. A trip may use up to three vehicles (two transfers). Limiting it to fewer transfers changed the headline figures by one point or less, so the page does not offer that as a setting. When a trip uses two or more vehicles, the wait and the ride are each one figure for the whole trip, and the vehicles are listed in the order taken. The name of the stop where the walk ends is not shown.${WALK ? ` Walking is modeled at ${WALK.walkMph} miles per hour (${WALK.walkKmh} km/h), with at most ${WALK.maxWalkMin} minutes of walking in one trip.` : ''} The Longwood Medical Area shuttles use the timetable in Longwood Collective’s own GTFS (a Passio export received on 7 December 2026). Where that feed gives only the start and end time of a loop, the times at the stops in between are spread by distance along the loop. The Mass General Brigham and Boston Medical Center shuttles were built as GTFS from their published schedules. Each shuttle is offered only to the employees of the hospitals that may ride it. The M2 shuttle is open to all ten hospitals, and an employee who uses it is assumed to absorb its fare. r5r takes a shuttle only when it beats walking and transit. The Shuttles setting starts Off, so the first view shows MBTA service and walking only. Set it to On to add the hospital shuttles and see the difference. It does not account for real-time delays, traffic, shutdowns, or crowding.`],
-  ['Usable trains', `A train scores Usable when it falls inside the minimum buffer to maximum buffer range. Too early (AM) or Too long a wait (PM) means it is beyond the maximum buffer. Missed means it is under the minimum buffer, or is not possible to make. (e.g., "AM 1 of 3" means one usable train out of three AM trains counted. See more on how trains are counted/qualified below in Usability window).`],
+  ['Usable trains', `A train scores Usable when the worker’s arrival to the unit (AM) or wait at the platform (PM) falls inside the allowed range. Too early (AM) means the worker would arrive earlier than the Earliest Arrival to Unit. Too long a wait (PM) means the wait is longer than the Maximum Platform Wait. Missed means the worker would arrive later than the Latest Arrival to Unit (AM) or wait less than the Minimum Platform Wait (PM), or the train is not possible to make. (e.g., "AM 1 of 3" means one usable train out of three AM trains counted. See more on how trains are counted/qualified below in Usability window).`],
   ['Employees with a usable train', `The share of the TAM (the employees in the chosen TAM type) who live where the pair has at least one usable train. AM is at least one usable train to work, PM is at least one usable train home, and Both is at least one in each direction, which means a usable train in both directions for that pair. Because Both needs a usable train in each direction, it is never higher than AM or PM. One usable train is a low bar, so read this together with the share of trains that are usable.`],
   ['Share of trains that are usable', `The AM and PM usable shares, each averaged across all pairs and weighted by each pair’s TAM (see Usable share below for how a pair’s share is calculated).`],
   ['Usable share', `The percentage of a line's counted trains that score Usable, with AM and PM trains added together. Usable share = (usable AM trains + usable PM trains) ÷ (AM trains counted + PM trains counted). Example: AM 1 of 3 and PM 0 of 2 is 1 usable train out of 5 counted, a usable share of 20%. Both directions go into one number because we heard that even if an AM (inbound) train were usable 100% of the time, if PM (outbound) service was 0% usable, hospital staff will not take the Commuter Rail at all and will drive instead, since the evening service does not fit their shift. The summary box at the top shows the AM and PM shares separately, each averaged across all pairs and weighted by each pair’s TAM, because the same train is scored once for every hospital it serves from a key station.`],
@@ -183,7 +183,7 @@ function detail(r, c) {
     const label = s === 1 ? 'Too long a wait' : res[s];
     return `<div class="tl"><b>${clock(t)}</b> leaves ${p.station}<span class="sep">|</span>${out} <i>=</i> <b>${clock(earliest)}</b> at ${p.station}<span class="sep">|</span>${gap}<span class="res r${s}">${label}</span></div>`;
   }).join('') || '<div class="tl">No trains</div>';
-  return `<tr class="detail"><td colspan="9"><div class="dh"><em class="ap am">AM</em> buffer ${c.amMin} to ${c.amMax} min</div>${am}<div class="dh"><em class="ap pm">PM</em> buffer (wait at the platform) ${c.pmMin} to ${c.pmMax} min; workers leave the hospital at ${clock(c.shiftEnd + c.wrap)} (${clock(c.shiftEnd)} shift end + ${c.wrap} min wrap-up)</div>${pm}</td></tr>`;
+  return `<tr class="detail"><td colspan="9"><div class="dh"><em class="ap am">AM</em> arrival to unit ${c.amMin} to ${c.amMax} min before shift start</div>${am}<div class="dh"><em class="ap pm">PM</em> platform wait ${c.pmMin} to ${c.pmMax} min; workers leave the hospital at ${clock(c.shiftEnd + c.wrap)} (${clock(c.shiftEnd)} shift end + ${c.wrap} min wrap-up)</div>${pm}</td></tr>`;
 }
 
 function run(){
@@ -235,18 +235,16 @@ function run(){
   // The same train is scored once for every hospital row of its line and station, so the headline weights each pair's usable share by its TAM
   const wpct = d => { const ok = rows.filter(r => (d === 'am' ? r.amScores : r.pmScores).length > 0), w = ok.reduce((a, r) => a + r.tam, 0);
     return w ? Math.round(ok.reduce((a, r) => a + r.tam * (d === 'am' ? r.amUse / r.amScores.length : r.pmUse / r.pmScores.length), 0) / w * 100) + '%' : 'n/a'; };
-  const revNone = f => usd(rows.filter(f).reduce((a, r) => a + r.rev, 0));
   // Share of the TAM (employees) living where the pair meets a test, so every percentage below is on the same basis and higher is better
   const tamShare = f => tamTotal ? Math.round(rows.filter(f).reduce((a, r) => a + r.tam, 0) / tamTotal * 100) + '%' : 'n/a';
   const trio = (k, am, pm, both) => `<div class="stat"><span>${k}</span><div class="ln"><em class="ap am">AM</em><b>${am}</b></div><div class="ln"><em class="ap pm">PM</em><b>${pm}</b></div><div class="ln"><em class="ap both">Both</em><b>${both}</b></div></div>`;
   const duo = (k, am, pm) => `<div class="stat"><span>${k}</span><div class="ln"><em class="ap am">AM</em><b>${am}</b></div><div class="ln"><em class="ap pm">PM</em><b>${pm}</b></div></div>`;
   const one = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b><small>${tt}</small></div>`;
   $('stats').innerHTML =
-    trio('Employees with a usable train', tamShare(r => r.amUse > 0), tamShare(r => r.pmUse > 0), tamShare(r => r.amUse > 0 && r.pmUse > 0)) +
-    duo('Share of trains that are usable', wpct('am'), wpct('pm')) +
     one('TAM', fmt(tamTotal)) +
-    one('Monthly pass revenue potential', usd(sum(r => r.rev))) +
-    duo('Revenue on pairs with no usable train', revNone(r => r.amUse === 0), revNone(r => r.pmUse === 0));
+    duo('Share of trains that are usable', wpct('am'), wpct('pm')) +
+    trio('Employees with a usable train', tamShare(r => r.amUse > 0), tamShare(r => r.pmUse > 0), tamShare(r => r.amUse > 0 && r.pmUse > 0)) +
+    one('Monthly pass revenue potential', usd(sum(r => r.rev)));
 }
 document.querySelectorAll('.settings input,.settings select').forEach(el => el.addEventListener('input', run));
 const toggle = tr => { if (!tr || !tr.dataset.k) return; const k = tr.dataset.k; open.has(k) ? open.delete(k) : open.add(k); run(); };
